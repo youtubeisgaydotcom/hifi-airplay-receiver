@@ -96,6 +96,10 @@ hifi-airplay-receiver/
 
 ---
 
+## Forks Only
+
+This repository is maintained as-is and **does not accept pull requests or external edits**. Feel free to **fork** it to build or customize your own copy.
+
 ## License
 
 [MIT](LICENSE)
