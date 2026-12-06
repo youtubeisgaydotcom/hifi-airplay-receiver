@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HF-AP1 — Hi-Fi AirPlay Receiver</title>
+  <link rel="icon" href="/static/favicon.ico" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="chassis">
+    <header class="top-strip">
+      <div class="brand">HF&#8209;AP<span>1</span> <small>AirPlay Stereo Receiver</small></div>
+      <div class="power-wrap">
+        <span class="led" id="powerLed"></span>
+        <button id="powerBtn" class="power-btn" title="Connect / Disconnect">&#x23FB;</button>
+      </div>
+    </header>
+
+    <section class="main-panel">
+      <div class="vu-pair">
+        <div class="vu"><canvas id="vuLeft" width="260" height="150"></canvas><div class="vu-label">L</div><span class="peak" id="peakL"></span></div>
+        <div class="vu"><canvas id="vuRight" width="260" height="150"></canvas><div class="vu-label">R</div><span class="peak" id="peakR"></span></div>
+      </div>
+
+      <div class="oled" id="oled">
+        <div class="oled-row big" id="oledState">STANDBY</div>
+        <div class="oled-row" id="oledTarget">NO SPEAKER</div>
+        <div class="oled-row" id="oledSource">SOURCE: —</div>
+        <div class="oled-row dim" id="oledFormat">44.1 kHz / 16-bit PCM / STEREO</div>
+      </div>
+
+      <div class="knobs">
+        <div class="knob-wrap">
+          <div class="knob" id="volumeKnob" data-min="0" data-max="100" data-value="50"><div class="indicator"></div></div>
+          <div class="knob-label">VOLUME <span id="volumeVal">50</span></div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob small" id="balanceKnob" data-min="-1" data-max="1" data-value="0"><div class="indicator"></div></div>
+          <div class="knob-label">BALANCE <span id="balanceVal">C</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lower-panel">
+      <div class="eq">
+        <div class="eq-header">
+          <span>EQUALIZER</span>
+          <button id="bypassBtn" class="toggle">BYPASS</button>
+        </div>
+        <div class="faders" id="faders">
+          <div class="fader preamp">
+            <input type="range" min="-12" max="12" step="0.5" value="0" id="preamp" orient="vertical" />
+            <label>PRE</label><output id="preampVal">0</output>
+          </div>
+        </div>
+        <div class="presets" id="presets"></div>
+      </div>
+
+      <div class="selectors">
+        <label class="sel-label">SPEAKER</label>
+        <div class="sel-row">
+          <select id="speakerSelect"><option value="">Scanning…</option></select>
+          <button id="scanBtn" class="small-btn" title="Rescan">&#x21bb;</button>
+        </div>
+        <label class="sel-label">WINDOWS SOURCE</label>
+        <div class="sel-row">
+          <select id="sourceSelect"><option value="">Loading…</option></select>
+        </div>
+        <div class="sel-row" style="margin-top: 12px;">
+          <button id="lowLatencyBtn" class="toggle" style="flex: 1;" title="Reduce AirPlay buffer to ~0.25s (like TuneBlade Real-Time)">LOW LATENCY</button>
+          <button id="pairBtn" class="small-btn" style="flex: 1;">PAIR SPEAKER…</button>
+        </div>
+        <div class="message" id="message"></div>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="pairDialog">
+    <form method="dialog" id="pairForm">
+      <h3>AirPlay Pairing</h3>
+      <p id="pairHint">Enter the 4-digit code shown or spoken by your speaker.</p>
+      <input id="pinInput" inputmode="numeric" maxlength="8" placeholder="0000" autocomplete="off" />
+      <div class="dialog-actions">
+        <button value="cancel" class="small-btn">Cancel</button>
+        <button id="pinSubmit" value="ok" class="small-btn accent">Pair</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
