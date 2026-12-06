@@ -131,12 +131,24 @@ class WasapiLoopbackCapture:
         self._thread = None
         self._active_device = None
 
-    def read_block(self, timeout: float = 0.05) -> np.ndarray:
-        """Read the next 44.1 kHz stereo float32 block, or return silence on timeout."""
+    def read_available(self) -> list[np.ndarray]:
+        """Drain all currently queued 44.1 kHz stereo float32 blocks without blocking."""
+        blocks: list[np.ndarray] = []
+        while True:
+            try:
+                blocks.append(self._queue.get_nowait())
+            except queue.Empty:
+                break
+        return blocks
+
+    def read_block(self, timeout: float = 0.05, frames: int = CHUNK_FRAMES) -> np.ndarray:
+        """Read the next 44.1 kHz stereo float32 block, or return silence immediately if empty."""
         try:
+            if timeout <= 0.0:
+                return self._queue.get_nowait()
             return self._queue.get(timeout=timeout)
         except queue.Empty:
-            return np.zeros((CHUNK_FRAMES, 2), dtype=np.float32)
+            return np.zeros((frames, 2), dtype=np.float32)
 
     def _capture_loop(self, device: AudioDeviceInfo, chunk_frames: int = CHUNK_FRAMES) -> None:
         import pyaudiowpatch as pyaudio

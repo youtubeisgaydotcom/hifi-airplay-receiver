@@ -161,6 +161,28 @@ def _ensure_stdio() -> None:
             sys.stderr = log_file
 
 
+def _check_existing_instance() -> Optional[str]:
+    inst_file = Path.home() / ".hifi-airplay-receiver" / "instance.url"
+    if not inst_file.exists():
+        return None
+    try:
+        url = inst_file.read_text(encoding="utf-8").strip()
+        if url:
+            with urllib.request.urlopen(f"{url}/api/health", timeout=0.5):
+                return url
+    except Exception:
+        pass
+    return None
+
+
+def _write_instance_url(url: str) -> Path:
+    inst_dir = Path.home() / ".hifi-airplay-receiver"
+    inst_dir.mkdir(parents=True, exist_ok=True)
+    inst_file = inst_dir / "instance.url"
+    inst_file.write_text(url, encoding="utf-8")
+    return inst_file
+
+
 def main() -> None:
     multiprocessing.freeze_support()
     _ensure_stdio()
@@ -170,21 +192,37 @@ def main() -> None:
     parser.add_argument("--no-tray", action="store_true", help="Run without system tray icon")
     args = parser.parse_args()
 
+    if args.port == DEFAULT_PORT and not args.no_tray:
+        existing = _check_existing_instance()
+        if existing:
+            if not args.no_window:
+                _open_window(existing)
+            return
+
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     port = _find_free_port(args.port)
     url = f"http://127.0.0.1:{port}"
     print(f"Hi-Fi AirPlay Receiver running at {url}")
 
+    inst_file = _write_instance_url(url) if args.port == DEFAULT_PORT else None
+
     app = create_app()
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", log_config=None)
     server = uvicorn.Server(config)
 
-    if args.no_tray:
-        if not args.no_window:
-            threading.Thread(target=_wait_and_open, args=(url,), daemon=True).start()
-        server.run()
-    else:
-        _run_with_tray(server, app, url, open_window=not args.no_window)
+    try:
+        if args.no_tray:
+            if not args.no_window:
+                threading.Thread(target=_wait_and_open, args=(url,), daemon=True).start()
+            server.run()
+        else:
+            _run_with_tray(server, app, url, open_window=not args.no_window)
+    finally:
+        if inst_file and inst_file.exists():
+            try:
+                inst_file.unlink()
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

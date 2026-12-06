@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import struct
+import time
 from typing import Callable, Optional
 
 import pyatv
@@ -197,17 +198,31 @@ class AirPlayStreamer:
         return self._volume
 
     async def _audio_feeder_loop(self, live: LivePcmSource) -> None:
-        """Read WASAPI blocks, run HiFiDSP, and push PCM into the live source."""
+        """Drain WASAPI blocks, run HiFiDSP, and keep LivePcmSource topped up without timer-tick drift."""
+        import numpy as np
+
         loop = asyncio.get_running_loop()
-        frame_duration = self._chunk_frames / SAMPLE_RATE
+        target_buf_frames = (352 * 4) if self._low_latency else (CHUNK_FRAMES * 3)
+        poll_interval = 0.008 if self._low_latency else 0.015
         try:
             while self._state == "STREAMING":
-                block = await loop.run_in_executor(None, self.capture.read_block, frame_duration * 2)
-                pcm_bytes, meters = await loop.run_in_executor(None, self.dsp.process, block)
-                self._latest_meters = meters
-                live.write(pcm_bytes)
+                blocks = self.capture.read_available()
+                if blocks:
+                    combined = np.concatenate(blocks, axis=0) if len(blocks) > 1 else blocks[0]
+                    pcm_bytes, meters = await loop.run_in_executor(None, self.dsp.process, combined)
+                    self._latest_meters = meters
+                    live.write(pcm_bytes)
+                else:
+                    deficit = target_buf_frames - live.buffered_frames()
+                    if deficit > 0:
+                        silence = np.zeros((deficit, 2), dtype=np.float32)
+                        pcm_bytes, meters = await loop.run_in_executor(None, self.dsp.process, silence)
+                        self._latest_meters = meters
+                        live.write(pcm_bytes)
+
                 if self.on_telemetry:
                     self.on_telemetry(self.get_status())
+                await asyncio.sleep(poll_interval)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
